@@ -20,7 +20,8 @@ import { join } from "node:path";
 vi.mock("../src/log", () => ({ debugEnabled: () => false, dlog: () => {},
   dlogRaw: () => {}, debugIconDataUri: () => "",
   codexEnabled: () => false, codexDisabled: () => false,
-  codexCliEnabled: () => false, testHooksEnabled: () => false,
+  codexCliEnabled: () => false, opencodeCliEnabled: () => false,
+  testHooksEnabled: () => false,
   LOG_PATH: "/tmp/test-log" }));
 
 import { activate, deactivate, __wireForTest } from "../src/extension";

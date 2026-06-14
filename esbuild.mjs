@@ -87,6 +87,11 @@ copyAsset("src/adapters/codex-cli/wrapper.cmd.asset",
           "dist/adapters/codex-cli/wrapper.cmd.asset");
 copyAsset("src/adapters/codex-cli/wrapper.sh.asset",
           "dist/adapters/codex-cli/wrapper.sh.asset");
+// OpenCode CLI wrapper templates (Windows .cmd + POSIX shell). Shipped raw.
+copyAsset("src/adapters/opencode-cli/wrapper.cmd.asset",
+          "dist/adapters/opencode-cli/wrapper.cmd.asset");
+copyAsset("src/adapters/opencode-cli/wrapper.sh.asset",
+          "dist/adapters/opencode-cli/wrapper.sh.asset");
 // Generate the DETAILS-pane readme under dist. scripts/package.mjs copies it
 // into the temporary VSCE package root as README.md. The tracked source of
 // record is readme_extension.md; there is intentionally no bare README.md in

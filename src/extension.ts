@@ -6,6 +6,7 @@ import { locateClaudeCode, locateClaudeCodeLog, locateClaudeCliLog } from "./loc
 import { ClaudeCodeAdapter } from "./adapters/claude-code/adapter";
 import { CodexAdapter } from "./adapters/codex/adapter";
 import { ClaudeCliStatuslineAdapter } from "./adapters/claude-cli/adapter";
+import { OpenCodeCliWrapperAdapter } from "./adapters/opencode-cli/adapter";
 import { locateCodexTarget } from "./adapters/registry";
 import type { TargetAdapter, PatchParams } from "./adapters/types";
 import { StatusBar } from "./statusbar";
@@ -32,7 +33,7 @@ import { registerCommands, restoreCodexSafe } from "./activation/commands";
 import { setupEarningsRefresh } from "./activation/earningsRefresh";
 import { setupWebviewInjection, type WebviewInjectionResult }
   from "./activation/webviewInjection";
-import { setupCliSync } from "./activation/cliSync";
+import { locateOpenCodeCli, setupCliSync } from "./activation/cliSync";
 import { setupCliTick } from "./activation/cliTick";
 import { createActivationContext, type ActivationContext } from "./activation/context";
 import { resetServingGate, wireServingGateEnabled, setKillPosture,
@@ -41,7 +42,7 @@ import { resetServingGate, wireServingGateEnabled, setKillPosture,
 import { TestHooks } from "./testHooks";
 import { buildLabel, buildVersion } from "./buildinfo";
 import { dlog, debugEnabled, codexEnabled, codexDisabled, codexCliEnabled,
-         testHooksEnabled } from "./log";
+         opencodeCliEnabled, testHooksEnabled } from "./log";
 import { codexDiscoveryEnabled } from "./activation/codexFallback";
 import { webviewMode } from "./modes";
 import { SessionState } from "./sessionState";
@@ -154,6 +155,16 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     })();
     const claudeOk = pf.compatible;
     const codexOk = codexPf?.compatible === true;
+    const opencodeCliPf = (() => {
+      try {
+        if (!opencodeCliEnabled()) return null;
+        const oc = locateOpenCodeCli();
+        if (!oc) return null;
+        return new OpenCodeCliWrapperAdapter(
+          oc.shim, oc.real, homedir()).preflight();
+      } catch { return null; }
+    })();
+    const opencodeCliOk = opencodeCliPf?.compatible === true;
     const statusBar = override?.statusBar ?? new StatusBar();
     // Owned by the extension context: disposing with it is the only teardown
     // path that reaches the bar item — deactivate() works off actx and never
@@ -320,15 +331,17 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       debug: debugEnabled() });
 
     // Boot canary. `anyTargetCompatible` widens the clean-boot auto-enable
-    // to Codex-only machines (their K_ON would otherwise never persist).
+    // to non-Claude machines (their K_ON would otherwise never persist).
     const { firstRun } = await setupBootCanary(adapter, debugCtl, ctx,
-      claudeOk || codexOk);
+      claudeOk || codexOk || opencodeCliOk);
 
     dlog("ext", "preflight",
       { compatible: pf.compatible, version: pf.version, reason: pf.reason,
         codexCompatible: codexOk, codexVersion: codexPf?.version ?? null,
-        codexFallback: codexDiscovery && !codexEnabled() });
-    if (!claudeOk && !codexOk) {
+        codexFallback: codexDiscovery && !codexEnabled(),
+        opencodeCliCompatible: opencodeCliOk,
+        opencodeCliReason: opencodeCliPf?.reason ?? null });
+    if (!claudeOk && !codexOk && !opencodeCliOk) {
       statusBar.set({ kind: "incompatible", version: pf.version ?? "unknown" });
       notifyIncompatible(ctx, adapter, pf);
       // Audit #22: this early return used to strand a previously-patched
@@ -421,7 +434,9 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     // semver key.
     const ccVersion = claudeOk
       ? (pf.version ?? "unknown")
-      : `codex/${codexPf?.version ?? "unknown"}`;
+      : codexOk
+        ? `codex/${codexPf?.version ?? "unknown"}`
+        : "opencode/cli";
     session.set({ ccVersion });
 
     // ─── Earnings ───────────────────────────────────────────────────
@@ -860,6 +875,7 @@ export async function deactivate(): Promise<void> {
   }
   try { actx.cliStatus?.restore(); } catch { /* ignore */ }
   try { actx.codexCliStatus?.restore(); } catch { /* ignore */ }
+  try { actx.opencodeCliStatus?.restore(); } catch { /* ignore */ }
   if (!userWantsPatched) {
     try {
       if (actx.codexAdapter) actx.codexAdapter.restore({ keepCsp: true });
@@ -874,6 +890,7 @@ export async function deactivate(): Promise<void> {
   if (actx.debugCtl) { await boundedStop(actx.debugCtl.dispose()); actx.debugCtl = null; }
   actx.cliStatus = null;
   actx.codexCliStatus = null;
+  actx.opencodeCliStatus = null;
   actx.ccAdapter = null;
   actx.codexAdapter = null;
   override = null;

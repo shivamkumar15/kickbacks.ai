@@ -19,6 +19,7 @@ vi.mock("../src/log", () => ({
   codexEnabled: () => false,
   codexDisabled: () => false,
   codexCliEnabled: () => false,
+  opencodeCliEnabled: () => false,
   testHooksEnabled: () => true,
   LOG_PATH: "/tmp/test-log",
 }));

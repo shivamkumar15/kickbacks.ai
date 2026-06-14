@@ -11,10 +11,11 @@ import { ClaudeCliStatuslineAdapter } from "../adapters/claude-cli/adapter";
 import { detectClaudeCliSpinnerSupport } from "../adapters/claude-cli/cliVersion";
 import { notifyOutdatedCli } from "./outdatedCliNotice";
 import { CodexCliWrapperAdapter } from "../adapters/codex-cli/adapter";
+import { OpenCodeCliWrapperAdapter } from "../adapters/opencode-cli/adapter";
 import { writeCliAdCache, cliSessionActive, shouldCountCliImpression,
   shouldCountSpinnerImpression, FRESH_MS }
   from "../adapters/claude-cli/cliAd";
-import { dlog, codexCliEnabled } from "../log";
+import { dlog, codexCliEnabled, opencodeCliEnabled } from "../log";
 import { errMsg } from "../util/errMsg";
 import { cliMode, webviewMode } from "../modes";
 import { servingVerdict } from "../servingGate";
@@ -60,6 +61,36 @@ export function locateCodexCliShim(): string | null {
   } catch { return null; }
 }
 
+export function locateOpenCodeCli(): { shim: string; real: string } | null {
+  try {
+    if (process.platform === "win32") {
+      const appData = process.env.APPDATA;
+      if (!appData) return null;
+      const shim = join(appData, "npm", "opencode.cmd");
+      const path = process.env.PATH || "";
+      for (const dir of path.split(";")) {
+        if (!dir) continue;
+        const p = join(dir, "opencode.cmd");
+        if (p.toLowerCase() !== shim.toLowerCase() && existsSync(p))
+          return { shim, real: p };
+      }
+      return null;
+    }
+    const shim = join(homedir(), ".local", "bin", "opencode");
+    const path = process.env.PATH || "";
+    for (const dir of path.split(":")) {
+      if (!dir) continue;
+      const p = join(dir, "opencode");
+      if (p !== shim && existsSync(p)) return { shim, real: p };
+    }
+    for (const p of ["/usr/bin/opencode", "/usr/local/bin/opencode",
+                     "/opt/homebrew/bin/opencode"]) {
+      if (p !== shim && existsSync(p)) return { shim, real: p };
+    }
+    return null;
+  } catch { return null; }
+}
+
 /** Handle returned by setupCliSync: an imperative trigger to re-sync the CLI
  *  surface NOW (instead of waiting for the 60s timer). Used by the ad-apply
  *  choke point so a fresh ad — sign-in demo→real swap or a rotation — reaches
@@ -98,6 +129,17 @@ export function setupCliSync(deps: CliSyncDeps): CliSyncHandle {
       dlog("ext", "codex-cli.wired", { shim: codexShim });
     } else {
       dlog("ext", "codex-cli.skip", { reason: "shim-not-found" });
+    }
+  }
+
+  if (opencodeCliEnabled() && !actx.opencodeCliStatus) {
+    const oc = locateOpenCodeCli();
+    if (oc) {
+      actx.opencodeCliStatus =
+        new OpenCodeCliWrapperAdapter(oc.shim, oc.real, homedir());
+      dlog("ext", "opencode-cli.wired", { shim: oc.shim, real: oc.real });
+    } else {
+      dlog("ext", "opencode-cli.skip", { reason: "binary-not-found" });
     }
   }
 
@@ -144,6 +186,25 @@ export function setupCliSync(deps: CliSyncDeps): CliSyncHandle {
                 { msg: errMsg(e) });
             }
           }
+          if (actx.opencodeCliStatus) {
+            try {
+              const pfOc = actx.opencodeCliStatus.preflight();
+              if (pfOc.compatible) {
+                const r = actx.opencodeCliStatus.applyPatch({ tier: 0,
+                  adText: ad.adText, iconRef: ad.iconRef, iconUrl: ad.iconUrl,
+                  clickToken: "", clickUrl: ad.clickUrl,
+                  corr: "opencode-cli." + ad.adId,
+                  loopbackPort: 0, loopbackToken: "", loopbackBase: "" });
+                dlog("ext", "opencode-cli.applyPatch",
+                  { ok: r.ok, reason: r.reason });
+              } else {
+                dlog("ext", "opencode-cli.skip", { reason: pfOc.reason });
+              }
+            } catch (e) {
+              dlog("ext", "opencode-cli.error",
+                { msg: errMsg(e) });
+            }
+          }
           if (shouldCountCliImpression({ signedIn: !!auth.accessToken(),
               haveAd: true,
               sessionActive: cliSessionActive(Date.now(), FRESH_MS),
@@ -181,6 +242,7 @@ export function setupCliSync(deps: CliSyncDeps): CliSyncHandle {
       } else {
         actx.cliStatus!.restore();
         try { actx.codexCliStatus?.restore(); } catch { /* ignore */ }
+        try { actx.opencodeCliStatus?.restore(); } catch { /* ignore */ }
       }
     } catch { /* prime directive: never break activation */ }
   };

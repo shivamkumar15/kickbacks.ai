@@ -3,6 +3,7 @@ import type { DebugController } from "../debug";
 import type { TargetAdapter } from "../adapters/types";
 import type { ClaudeCliStatuslineAdapter } from "../adapters/claude-cli/adapter";
 import type { CodexCliWrapperAdapter } from "../adapters/codex-cli/adapter";
+import type { OpenCodeCliWrapperAdapter } from "../adapters/opencode-cli/adapter";
 
 /** Mutable activation-lifetime state shared by the extracted subsystems
  *  and the extension.ts orchestrator. Created once in `activate()` and
@@ -14,6 +15,7 @@ export interface ActivationContext {
   debugCtl: DebugController | null;
   cliStatus: ClaudeCliStatuslineAdapter | null;
   codexCliStatus: CodexCliWrapperAdapter | null;
+  opencodeCliStatus: OpenCodeCliWrapperAdapter | null;
   ccAdapter: TargetAdapter | null;
   codexAdapter: TargetAdapter | null;
   lastCliAdId: string | null;
@@ -29,6 +31,7 @@ export function createActivationContext(): ActivationContext {
     debugCtl: null,
     cliStatus: null,
     codexCliStatus: null,
+    opencodeCliStatus: null,
     ccAdapter: null,
     codexAdapter: null,
     lastCliAdId: null,

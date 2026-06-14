@@ -40,7 +40,7 @@ afterAll(() => {
 // calls don't append to the developer's real ~/.vibe-ads/debug.log.
 vi.mock("../src/log", () => ({ debugEnabled: () => false, dlog: () => {},
   dlogRaw: () => {}, codexEnabled: () => false, codexDisabled: () => false,
-  codexCliEnabled: () => false,
+  codexCliEnabled: () => false, opencodeCliEnabled: () => false,
   testHooksEnabled: () => false, debugIconDataUri: () => "",
   LOG_PATH: "/tmp/test-log" }));
 

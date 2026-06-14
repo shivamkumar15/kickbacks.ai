@@ -112,6 +112,20 @@ export function codexCliEnabled(): boolean {
   } catch { return false; }
 }
 
+// OpenCode CLI wrapper opt-in. OpenCode is commonly installed as a native
+// binary, so Kickbacks uses a user-level ~/.local/bin/opencode shim instead of
+// modifying the binary. Still high-blast-radius (it affects every opencode
+// launch), so keep it explicit: KICKBACKS_OPENCODE_CLI=1 or
+// ~/.vibe-ads/opencode-cli.enabled.
+const OPENCODE_CLI_SENTINEL = join(DIR, "opencode-cli.enabled");
+export function opencodeCliEnabled(): boolean {
+  try {
+    if (process.env.KICKBACKS_OPENCODE_CLI === "1"
+        || process.env.VIBE_ADS_OPENCODE_CLI === "1") return true;
+    return existsSync(OPENCODE_CLI_SENTINEL);
+  } catch { return false; }
+}
+
 // E2E test-hook surface (kickbacks.test.* commands). OFF by default: a stock
 // install must never expose forge-click commands in the command palette. Two
 // opt-ins, mirroring the debug/codex pattern: env VIBE_ADS_TEST_HOOKS truthy,

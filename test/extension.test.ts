@@ -7,7 +7,8 @@ import { describe, it, expect, vi } from "vitest";
 // misdiagnosed once as an extension restart loop.
 vi.mock("../src/log", () => ({ debugEnabled: () => false, dlog: () => {},
   dlogRaw: () => {}, codexEnabled: () => false, codexDisabled: () => false,
-  codexCliEnabled: () => false, testHooksEnabled: () => false,
+  codexCliEnabled: () => false, opencodeCliEnabled: () => false,
+  testHooksEnabled: () => false,
   debugIconDataUri: () => "",
   LOG_PATH: "/tmp/test-log" }));
 

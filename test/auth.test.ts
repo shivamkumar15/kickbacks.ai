@@ -7,6 +7,7 @@ import { join } from "node:path";
 // read dev-machine sentinels / env vars that could flip assertions.
 vi.mock("../src/log", () => ({ debugEnabled: () => false, dlog: () => {},
   dlogRaw: () => {}, codexEnabled: () => false, codexCliEnabled: () => false,
+  opencodeCliEnabled: () => false,
   LOG_PATH: "/tmp/test-log" }));
 
 import { AuthClient } from "../src/auth/client";
